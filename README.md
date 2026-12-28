@@ -3,7 +3,7 @@
 A chess analysis board that runs in the browser.
 
 - Import the latest five games of any Chess.com username, or paste a PGN or FEN
-- Move ratings from Brilliant to Blunder, accuracy scores and an evaluation graph
+- Move ratings from Brilliant to Blunder, tuned to sit close to Chess.com's, accuracy scores and an evaluation graph
 - Every game is searched to the same depth with the same limits, so it always gets the same ratings
 - A reason for every mistake, and **Show why** plays the moves that punish it on the board
 - Shows where a game left known openings, and reads moves, reasons and game summaries aloud with the browser's own voice

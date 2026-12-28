@@ -95,7 +95,7 @@ const cur=()=>U||A; // U is your own line, branching off the game A
 let MY=[],run=0;
 const AN="rl-d15n"; // saved analyses: a new name whenever the search changes
 const FULL=t=>{t=t.trim();if(t.startsWith("{")||t.startsWith("[{")){const j=JSON.parse(t),a=(j.games||j).filter(x=>x.pgn&&(!x.rules||x.rules==="chess")).sort((a,b)=>b.end_time-a.end_time);return a.map(x=>x.pgn)}return t.split(/\r?\n(?=\[Event )/).filter(x=>/\d\.\s*\S/.test(x))};
-function add(P,sort){const N=P.map(p=>{const T=parse({p});return T&&{w:T.w,b:T.b,r:T.r,d:T.d,t:(/\[EndTime "([^"]+)/.exec(p)||[,""])[1].split(" ")[0].padStart(8,"0"),m:T.S.join(" ")}}).filter(Boolean);if(!N.length)return 0;if(sort)N.sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));MY=N.slice(0,5);store("rl-my",MY);games();return MY.length}
+function add(P,sort){const N=P.map(p=>{const T=parse({p});return T&&{w:T.w,b:T.b,we:T.we,be:T.be,r:T.r,d:T.d,t:(/\[EndTime "([^"]+)/.exec(p)||[,""])[1].split(" ")[0].padStart(8,"0"),m:T.S.join(" ")}}).filter(Boolean);if(!N.length)return 0;if(sort)N.sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));MY=N.slice(0,5);store("rl-my",MY);games();return MY.length}
 function games(){const C=store(AN)||{},mk=x=>{const b=document.createElement("button"),t=document.createElement("span"),z=document.createElement("small"),me=isMe(x.w)?"w":isMe(x.b)?"b":"",won=x.r==="1/2-1/2"?"Draw":me&&(x.r==="1-0")===(me==="w")?"Won":me?"Lost":x.r;
 t.textContent=me?`${won} against ${me==="w"?x.b:x.w}`:`${x.w} v ${x.b}, ${x.r}`;let i=x.d+(me?", "+(me==="w"?"White":"Black"):"");if(C[x.m]){const T=parse(x);if(T){T.E=C[x.m];T.M.forEach((_,k)=>rate(T,k));const c=me||"w",n=T.X.filter((q,k)=>T.M[k].color===c&&q.k==="blunder").length;i+=`. Accuracy ${acc(c,T)}%, ${n} ${n===1?"blunder":"blunders"}`}}z.textContent=i;b.append(t,z);b.onclick=()=>analyse(x);return b};
 $("gl").replaceChildren(...MY.map(mk));$("all").hidden=!MY.length;$("sm").hidden=!Object.keys(C).length;$("all").textContent=run?"Stop":"Analyse all "+MY.length}
@@ -118,24 +118,40 @@ const old=store("rl-my");if(old&&old.length)MY=old.slice(0,5);say(MY.length?"You
 // Exchange value of capturing on one square, and whether a move really gives up a piece
 function swap(h,sq){let b=0,c=null;for(const m of h.moves({verbose:true}))if(m.captured&&m.to===sq&&(!c||V[m.piece]<V[c.piece]))c=m;if(c){h.move(c);b=Math.max(0,V[c.captured]-swap(h,sq));h.undo()}return b}
 function gives(h,got){for(const m of h.moves({verbose:true}))if(m.captured&&V[m.captured]>=3){h.move(m);const n=V[m.captured]-swap(h,m.to);h.undo();if(n-got>=1)return true}return false}
-function rate(A,i){const m=A.M[i],a=A.E[i],b=A.E[i+1],s=m.color==="w"?1:-1,S=A.S;if(!a||!b)return;const p=wp(s*a.cp),q=wp(s*b.cp),hit=uci(m)===a.best,loss=hit?0:Math.max(0,p-q);let k;
-if(i<known(A)&&loss<12)k="book";else if(a.n===1)k="forced";else{const h=new Chess(A.F[i+1]),prev=A.M[i-1],recap=prev&&prev.captured&&prev.to===m.to;
-if(loss<2){const sac=q>=50&&(a.two===null||wp(s*a.two)<97)&&!h.game_over()&&!recap&&m.piece!=="k"&&gives(h,m.captured?V[m.captured]:0);
-if(sac&&(hit||loss<1))k="brilliant";else if(hit&&a.two!==null&&p-wp(s*a.two)>=12&&!recap&&p<99)k="great";else k=hit?"best":"excellent"}
-else if(loss<5)k="good";else{const pr=A.X[i-1];if(loss>=10&&pr&&pr.loss>=10&&q>=38)k="miss";else k=loss<10?"inaccuracy":loss<20?"mistake":"blunder"}}
-A.X[i]={k,loss}}
+// Move ratings, tuned to sit close to Chess.com's Game Review. They use both players' ratings where the game gives them (0 = unknown, treated as 1300)
+const RATE={"base":0.6,"per":1800,"cap":2000,"briLoss":1,"briAfter":50,"briOther":500,"briRecap":0,"greatNoCapture":1,"greatMaxTake":0,"greatGap":10,"greatOther":80,"greatAfter":40,"mateSlow":1,"mateMiss":3,"tie":0.4,"missSlip":10,"missLoss":10,"missBefore":0,"missAfter":20,"excellent":3,"good":5,"inaccuracy":10,"blunder":25,"blunderLow":20,"blunderMaterial":3};
+// Winning chance for a player of this rating: the same slip costs a stronger player more
+const ratedChance=r=>{const k=.00368208*Math.max(.6,Math.min(2.4,RATE.base+(r||1300)/RATE.per));return c=>100/(1+Math.exp(-k*Math.max(-RATE.cap,Math.min(RATE.cap,c))))};
+const rateMaterial=(fen,c)=>{let s=0;for(const x of fen.split(" ")[0]){const p=x.toLowerCase();if(V[p])s+=(x===p?-1:1)*V[p]}return c==="w"?s:-s};
+const rateLineEnd=(fen,pv)=>{const h=new Chess(fen);for(const u of(pv||[]).slice(0,5))if(!h.move(obj(u)))break;return h.fen()};
+function rate(A,i){const m=A.M[i],a=A.E[i],b=A.E[i+1],s=m.color==="w"?1:-1;if(!a||!b)return;
+const w=ratedChance(m.color==="w"?A.we:A.be),p=w(s*a.cp),q=w(s*b.cp),t=a.two===null?null:w(s*a.two),hit=uci(m)===a.best,loss=hit?0:Math.max(0,p-q),set=k=>{A.X[i]={k,loss}};
+const bm=a.mate==null?0:s*a.mate,am=b.mate==null?0:s*b.mate,won=b.end==="Checkmate",prev=A.M[i-1],recap=!!(prev&&prev.captured&&prev.to===m.to),took=m.captured?V[m.captured]:0;
+if(i<known(A)&&loss<12)return set("book");
+if(a.n===1)return set("forced");
+if(!won&&(RATE.briRecap||!recap)&&(hit||loss<RATE.briLoss)&&q>=RATE.briAfter&&(t===null||(hit?s*a.two:s*a.cp)<RATE.briOther)&&!(bm>0&&!(am>0&&am<=bm))&&m.piece!=="k"){const h=new Chess(A.F[i+1]);if(!h.game_over()&&gives(h,took))return set("brilliant")}
+if(hit)return set(!won&&t!==null&&!recap&&(!RATE.greatNoCapture||took<=RATE.greatMaxTake)&&p-t>=RATE.greatGap&&t<RATE.greatOther&&q>=RATE.greatAfter?"great":"best");
+if(won)return set("best");
+if(bm>0){if(am>0){const slower=am-(bm-1);return set(slower<=0?"best":slower<=RATE.mateSlow?"excellent":"good")}if(bm<=RATE.mateMiss)return set("miss")}
+if(bm<0&&am<0)return set(am>bm?"excellent":"best");
+if(loss<RATE.tie)return set("best");
+const slip=A.X[i-1]?A.X[i-1].loss:0;
+if(slip>=RATE.missSlip&&loss>=RATE.missLoss&&p>=RATE.missBefore&&q>=RATE.missAfter)return set("miss");
+if(loss<RATE.excellent)return set("excellent");if(loss<RATE.good)return set("good");if(loss<RATE.inaccuracy)return set("inaccuracy");
+const drop=rateMaterial(rateLineEnd(A.F[i+1],b.pv),m.color)-rateMaterial(rateLineEnd(A.F[i],a.pv),m.color);
+set(loss>=RATE.blunder||(loss>=RATE.blunderLow&&(drop<=-RATE.blunderMaterial||(am<0&&!(bm<0))))?"blunder":"mistake")}
 const sanLine=(fen,L,n=5)=>{const h=new Chess(fen),o=[];for(const u of(L||[]).slice(0,n)){const m=h.move(obj(u));if(!m)break;o.push(m.san)}return o};
 const score=e=>e.end?e.end:e.mate!==null?"Mate in "+Math.abs(e.mate)+" for "+(e.mate>0?"White":"Black"):Math.abs(e.cp)<30?"About equal":(e.cp>0?"White":"Black")+" is better by "+(Math.abs(e.cp)/100).toFixed(1);
 function parse(o){const h=new Chess(),ok=o.m?o.m.split(" ").every(s=>h.move(s,{sloppy:true})):h.load_pgn(o.p.trim(),{sloppy:true});if(!ok||!h.history().length)return null;
 const H=h.header(),M=h.history({verbose:true}),x=new Chess(H.SetUp==="1"&&H.FEN?H.FEN:undefined),F=[x.fen()];for(const m of M){x.move(m);F.push(x.fen())}
-return{M,S:M.map(m=>m.san),F,E:[],X:[],w:o.w||H.White||"White",b:o.b||H.Black||"Black",r:o.r||H.Result||"*",d:o.d||(H.Date||"").replace(/\./g,"-"),done:false}}
+return{M,S:M.map(m=>m.san),F,E:[],X:[],w:o.w||H.White||"White",b:o.b||H.Black||"Black",we:+(o.we||H.WhiteElo)||0,be:+(o.be||H.BlackElo)||0,r:o.r||H.Result||"*",d:o.d||(H.Date||"").replace(/\./g,"-"),done:false}}
 const kid=T=>T.S.join(" ");
 async function evaluate(T,step,alive){await opReady;const C=store(AN)||{},id=kid(T);if(C[id]){T.E=C[id];T.M.forEach((_,i)=>rate(T,i));T.done=true;return true}
 // Fixed depth, a node limit for rare runaway searches and a clean start: a game always gets the same ratings
 const done=[];let nx=0,dn=0;const one=async(e,i)=>{const f=T.F[i],c=new Chess(f),n=c.moves().length;if(c.game_over()&&(!n||c.in_draw()))return{cp:c.in_checkmate()?(c.turn()==="w"?-10000:10000):0,mate:null,two:null,n,best:null,pv:[],end:c.in_checkmate()?"Checkmate":"Draw"};
 const r=await e.search(f,{depth:15,nodes:1e6,pv:2,fresh:true,alive});if(!r)return null;const l=r.lines[0]||{cp:0,mate:null,pv:[]};return{cp:l.cp,mate:l.mate,two:r.lines[1]?r.lines[1].cp:null,n,best:l.pv[0]||r.best,pv:l.pv.slice(0,12)}};
 try{await Promise.all(hire().map(async e=>{while(nx<T.F.length&&alive()){const i=nx++;done[i]=await one(e,i);while(alive()&&done[dn]){T.E[dn]=done[dn];if(dn)rate(T,dn-1);step(dn);dn++}}}))}finally{rest()}if(!alive()||dn<T.F.length)return false;
-T.done=true;const D=store(AN)||{},I=store(AN+"-who")||{};D[id]=T.E;I[id]=[T.w,T.b,T.r,T.d];const k=Object.keys(D);while(k.length>60){const z=k.shift();delete D[z];delete I[z]}store(AN,D);store(AN+"-who",I);return true}
+T.done=true;const D=store(AN)||{},I=store(AN+"-who")||{};D[id]=T.E;I[id]=[T.w,T.b,T.r,T.d,T.we,T.be];const k=Object.keys(D);while(k.length>60){const z=k.shift();delete D[z];delete I[z]}store(AN,D);store(AN+"-who",I);return true}
 const isMe=n=>n.toLowerCase()===($("un").value||"").trim().toLowerCase();
 async function analyse(o){const T=parse(o);if(!T){$("er").textContent="That game could not be read. Copy the whole PGN and try again.";return}$("er").textContent="";open(T);
 try{if(!await evaluate(T,i=>{if(A!==T)return;$("pb").value=i+1;list();graph();if(!U&&tryAt===null&&(at===i||at===i-1))tell()},()=>A===T)||A!==T)return;$("pr").hidden=true;list();summary();names();graph();if(!U&&tryAt===null){tell();const z=last1(T);if(z)speak(z);look()}}catch(e){if(A===T)$("say").textContent="The engine could not start. Reload the page to try again."}}
@@ -149,7 +165,7 @@ const quick=(T,i)=>{const r=reason(T,i),n=r.end?Math.abs(r.end.net):0;if(/mate/.
 async function settleWhy(T,i,ok){T.Y=T.Y||[];if(T.Y[i])return T.Y[i];if(!T.E[i]||!T.E[i+1])return null;const C=hire(),go=(e,f)=>e.search(f,{depth:17,nodes:15e5,fresh:true,alive:ok});let a,b;try{[a,b]=await Promise.all([go(C[0],T.F[i+1]),go(C[1]||C[0],T.F[i])])}finally{rest()}if(!a||!b)return null;
 const pv=(r,e)=>r.lines[0]&&r.lines[0].pv.length>=e.pv.length?r.lines[0].pv:e.pv;return T.Y[i]=reason(T,i,pv(b,T.E[i]),pv(a,T.E[i+1]))}
 function why(i){const T=cur(),m=T.M[i],b=T.E[i],k=T.X[i].k,L=sanLine(T.F[i],b.pv,1);let t="";
-if(BADS.includes(k))t=T.Y&&T.Y[i]?T.Y[i].text:quick(T,i);else if(k==="brilliant"){const r=sanLine(T.F[i+1],T.E[i+1].pv);t="It gives up material, and it works. "+(r.length?"Main line: "+r.join(" "):"")}else if(k==="great")t="The only move that keeps this result. Everything else is clearly worse.";else if(k==="book")t=opening(T,i+1)||"A known opening move.";else if(k==="forced")t="The only legal move.";else if(L.length&&uci(m)!==b.best)t=`The engine slightly prefers ${L[0]}.`;
+if(BADS.includes(k))t=T.Y&&T.Y[i]?T.Y[i].text:quick(T,i);else if(k==="brilliant"){const r=sanLine(T.F[i+1],T.E[i+1].pv);t="It gives up material, and it works. "+(r.length?"Main line: "+r.join(" "):"")}else if(k==="great")t="The only move that keeps this result. Everything else is clearly worse.";else if(k==="book")t=opening(T,i+1)||"A known opening move.";else if(k==="forced")t="The only legal move.";else if(L.length&&k!=="best"&&uci(m)!==b.best)t=`The engine slightly prefers ${L[0]}.`;
 if(k!=="book"&&i===known(T)&&i>0&&!U)t+=(t?" ":"")+"First move outside the known openings.";return t}
 // Spoken and written summaries, built only from finished analyses
 const plural=(n,w)=>`${n||"no"} ${w}${n===1?"":"s"}`,join=a=>a.length>1?a.slice(0,-1).join(", ")+" and "+a.at(-1):a[0];
@@ -166,7 +182,7 @@ return o.join(" ")}
 // Opening: the first ten moves. Endgame: six or fewer pieces left, not counting kings and pawns
 const phase=(T,i)=>(T.F[i].split(" ")[0].match(/[qrbn]/gi)||[]).length<=6?"endgame":i<20?"opening":"middlegame";
 async function allSum(){await opReady;const D=store(AN)||{},I=store(AN+"-who")||{},G=[];
-for(const id of Object.keys(D)){const[w,b,r,d]=I[id]||[];if(!w||!isMe(w)&&!isMe(b))continue;const T=parse({m:id,w,b,r,d});if(!T)continue;T.E=D[id];T.M.forEach((_,i)=>rate(T,i));G.push(T);await new Promise(z=>setTimeout(z))}
+for(const id of Object.keys(D)){const[w,b,r,d,we,be]=I[id]||[];if(!w||!isMe(w)&&!isMe(b))continue;const T=parse({m:id,w,b,r,d,we,be});if(!T)continue;T.E=D[id];T.M.forEach((_,i)=>rate(T,i));G.push(T);await new Promise(z=>setTimeout(z))}
 const n=G.length;if(!n)return"No analysed games of yours yet. Enter your username, import your games and tap Analyse all.";
 const P={opening:[0,0,0],middlegame:[0,0,0],endgame:[0,0,0]},R={won:0,lost:0,drew:0},Q={w:[],b:[]};let up=0,upWon=0,end=0,endWon=0,miss=0;
 for(const T of G){const c=side(T),r=ended(T,c);if(r)R[r]++;Q[c].push(acc(c,T));let run=0,best=0,e=-1;
@@ -178,7 +194,7 @@ if(n<3){o.push("That is too few to show a pattern. Analyse at least three.");ret
 const B=P.opening[1]+P.middlegame[1]+P.endgame[1],j=B>=5?1:2,word=j===1?"blunder":"mistake",many=j===1?"blunders":"mistakes and blunders",tot=P.opening[j]+P.middlegame[j]+P.endgame[j],K=Object.keys(P).filter(k=>P[k][0]>=15).sort((a,b)=>P[b][j]/P[b][0]-P[a][j]/P[a][0]),rate1=k=>P[k][j]/P[k][0];
 if(tot>=5&&K.length>1){const k=K[0];o.push(P[k][j]>=3&&rate1(k)>=1.25*rate1(K[1])?`You ${j===1?"blunder":"go wrong"} most often in the ${k}: ${P[k][j]} of your ${tot} ${many} came there, about one every ${Math.round(1/rate1(k))} moves.`:`Your ${many} are spread through the game, with no one phase clearly worst.`)}else if(tot<5)o.push(`You made only ${tot} ${tot===1?word:many} in all of them.`);
 if(end>=2&&endWon<end)o.push(`You reached the endgame ahead in ${end} games and won ${endWon||"none"} of them.`);else if(up>=2)o.push(upWon<up?`You were clearly winning in ${up} games and won ${upWon||"none"} of them.`:`You were clearly winning in ${up} games and won them all.`);
-if(miss>=n)o.push(`You let ${miss} of your opponents' mistakes go unpunished.`);
+if(miss>=n)o.push(`You also missed ${miss} good chances.`);
 if(Q.w.length>2&&Q.b.length>2&&Math.abs(avg(Q.w)-avg(Q.b))>=5){const a=avg(Q.w),b=avg(Q.b);o.push(`You play more accurately with ${a>b?"White":"Black"}, ${Math.max(a,b)}% against ${Math.min(a,b)}%.`)}
 return o.join(" ")}
 async function tellAll(){$("sm").disabled=true;try{const t=await allSum();if(A)return;$("sg").hidden=false;$("sg").textContent=t;speak(t)}finally{$("sm").disabled=false}}
@@ -212,7 +228,7 @@ function mark(){const n=U?U.base:at;for(const z of $("mv").querySelectorAll("but
 function line2(){const v=$("var");v.hidden=!U;if(!U)return;v.firstElementChild.textContent=U.why?(U.why.miss?"What was possible":"What happens next"):"Your line";$("vl").replaceChildren(...U.M.slice(U.base).map((m,k)=>{const i=U.base+k,b=document.createElement("button");b.className=at===i+1?"on":"";if(U.X[i])b.insertAdjacentHTML("afterbegin",badge(U.X[i].k));b.append(m.color==="w"||!k?num(i,m):m.san);b.onclick=()=>go(i+1,false);return b}))}
 // Your own move on the analysis board
 function branch(m){if(!U&&A.M[at]&&uci(A.M[at])===uci(m)){go(at+1,false);return}
-const T=cur(),h=new Chess(T.F[at]),k=h.move(m);U={base:U?U.base:at,M:[...T.M.slice(0,at),k],F:[...T.F.slice(0,at+1),h.fen()],E:T.E.slice(0,at+1),X:T.X.slice(0,at)};U.S=U.M.map(z=>z.san);U.w=A.w;U.b=A.b;go(at+1,false)}
+const T=cur(),h=new Chess(T.F[at]),k=h.move(m);U={base:U?U.base:at,M:[...T.M.slice(0,at),k],F:[...T.F.slice(0,at+1),h.fen()],E:T.E.slice(0,at+1),X:T.X.slice(0,at)};U.S=U.M.map(z=>z.san);U.w=A.w;U.b=A.b;U.we=A.we;U.be=A.be;go(at+1,false)}
 // Live engine: top three moves for the position on the board
 const COL=["#3d9bff","#ffab2e","#b57bff"];
 const quiet=()=>{live++;if(busy)main.stop()};
