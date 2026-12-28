@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Rooklight chess</title>
+<meta name="description" content="A free chess analysis board. Import your latest Chess.com games and review them with move ratings, an evaluation graph and best-move arrows from Stockfish.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;700&family=Instrument+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12232b;--card:#1b323c;--up:#26434f;--ink:#edf4f4;--dim:#a9c0c6;--line:#34535f;--go:#ff9d7a;--gt:#33150a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Instrument Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,system-ui,sans-serif;font-weight:600;line-height:1.15;margin:0}h2{font-size:19px}
+button,select,textarea,input{font:inherit;color:var(--ink);background:var(--up);border:0;border-radius:9px}
+button,select{min-height:36px;padding:5px 11px;font-weight:600;cursor:pointer}button:hover{filter:brightness(1.12)}
+button.go{background:var(--go);color:var(--gt)}
+:focus-visible{outline:3px solid #fff;outline-offset:2px}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{height:40px;padding:0 max(8px,1vw);display:flex;gap:4px;align-items:center}
+header h1{font-size:18px;display:flex;gap:6px;align-items:center;margin-right:auto}header h1 svg{width:24px;height:24px;--pf:#ff9d7a;--ps:#12232b;--hi:#12232b}
+header a{color:var(--dim);text-decoration:none;font-weight:600;font-size:14px;padding:8px 10px}header select{background:var(--card);font-size:14px;min-height:32px;max-width:130px}
+/* The board takes all the room the screen allows; the panel gets what is left */
+main{padding:0 0 8px}#left{width:min(100%,max(280px,calc(100vh - 150px)));width:min(100%,max(280px,calc(100dvh - 150px)));margin:auto}
+#right{padding:6px 8px;max-width:760px;margin:auto}
+.who{display:flex;justify-content:space-between;align-items:center;height:26px;padding:0 6px;font-weight:600;font-size:14px}.who span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.who time{font:600 14px Outfit,sans-serif;font-variant-numeric:tabular-nums}
+#eval{height:14px;background:#0a161b;overflow:hidden;position:relative}#eval i{position:absolute;left:0;top:0;bottom:0;width:var(--e,50%);background:#edf4f4;transition:width .45s ease-out,height .45s ease-out}#eval.flip i{left:auto;right:0}#ev{position:absolute;left:50%;top:0;transform:translateX(-50%);padding:0 6px;font:600 10px/14px "Instrument Sans",sans-serif;background:var(--up);color:var(--ink)}
+#eval[hidden]{display:block!important;visibility:hidden}
+#box{position:relative}
+#bd{display:grid;grid-template-columns:repeat(8,1fr);aspect-ratio:1;touch-action:none;user-select:none;-webkit-user-select:none;overflow:hidden}
+@media (min-width:600px) and (min-aspect-ratio:5/4){
+main{display:grid;grid-template-columns:minmax(0,calc(100vh - 74px)) minmax(280px,1fr);grid-template-columns:minmax(0,calc(100dvh - 74px)) minmax(280px,1fr);gap:10px;max-width:calc(100vh + 380px);max-width:calc(100dvh + 380px);margin:auto;padding:0 8px 8px;align-items:start}
+#left{width:100%;margin:0}#right{width:100%;max-width:none;margin:0;background:var(--card);border-radius:12px;padding:8px 10px;max-height:calc(100vh - 52px);max-height:calc(100dvh - 52px);overflow-y:auto}
+#wrap{display:flex;gap:6px}#box{flex:1}#bd{border-radius:6px}
+#eval{width:20px;height:auto;flex:none;border-radius:5px}#eval i{top:auto;right:0;width:auto;height:var(--e,50%)}#eval.flip i{left:0;bottom:auto;top:0}#ev{left:0;right:0;top:50%;padding:0;transform:translateY(-50%);text-align:center;font-size:9px}}
+#bd button{position:relative;min-height:0;padding:0;border-radius:0;aspect-ratio:1;display:grid;place-items:center;filter:none}
+#bd .l{background:#e6e3d6}#bd .d{background:#6d95a3}#bd .m.l{background:#f6d9a2}#bd .m.d{background:#d9ae69}#bd button.s{background:#ffb394}#bd button.c{background:#ee6a66}
+#bd button>svg{width:92%;height:92%;pointer-events:none}
+.w{--pf:#fffdf8;--ps:#23373f;--hi:#23373f}.b{--pf:#23373f;--ps:#0a161b;--hi:#a9c9d2}
+#bd .t::after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:#12232b80}
+#bd small{position:absolute;font:600 11px "Instrument Sans",sans-serif;pointer-events:none;color:#3b5a65}#bd .f{right:4px;bottom:1px}#bd .n{left:4px;top:1px}#bd .d small{color:#fff}
+#bd :focus-visible{outline-offset:-3px}
+#arr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bg{display:inline-grid;place-items:center;width:26px;height:26px;flex:none;color:#fff;font:700 14px/1 Outfit,sans-serif;border-radius:9px 9px 9px 2px;letter-spacing:-.04em}
+#pin{position:absolute;width:6.4%;height:auto;aspect-ratio:1;font-size:clamp(12px,2.5vw,20px);transform:translate(-58%,-42%);pointer-events:none;border-radius:32% 32% 32% 6%;box-shadow:0 0 0 2px #fff;animation:pop .25s ease-out}@keyframes pop{from{scale:.4;opacity:0}}
+.row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.row label{font-size:13px;color:var(--dim)}.row button,.row select{font-size:14px}
+p{margin:4px 0 6px}.dim{color:var(--dim);font-size:13px}a{color:var(--go)}
+#say{display:flex;gap:8px;align-items:flex-start;background:linear-gradient(var(--c,transparent),var(--c,transparent)) 0 0/100% 3px no-repeat var(--up);border-radius:9px;padding:8px 9px 6px;min-height:70px;font-size:14px}#say p{margin:1px 0;overflow-wrap:anywhere}#say b{font:600 15px Outfit,sans-serif}#say .bg{width:26px;height:26px;font-size:14px}
+#lines{display:grid;gap:3px;margin-top:5px}.ln{display:grid;grid-template-columns:18px auto minmax(0,1fr) auto;gap:7px;align-items:center;text-align:left;min-height:32px;padding:2px 8px;font-size:14px;width:100%}.ln i{width:17px;height:17px;border-radius:50%;color:#0c181d;font:700 11px/17px Outfit,sans-serif;text-align:center}.ln span{font-weight:400;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ln b{font-variant-numeric:tabular-nums}.wait{background:var(--up);border-radius:9px;opacity:.5}
+#tip{min-height:18px;font-size:13px;color:var(--dim);margin:3px 0}.quiz #lines,.quiz #tip{display:none}
+#nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 5px}#nav button{font-size:18px;padding:0;min-height:38px}
+#var{background:var(--up);border-radius:9px;padding:6px 8px;margin:5px 0}#vl{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}#vl button{min-height:30px;padding:1px 7px;font-size:14px;display:flex;gap:6px;align-items:center;background:var(--card)}#bk{background:var(--card)}
+#graph{width:100%;height:46px;display:block;border-radius:10px;background:#0a161b;cursor:pointer;touch-action:manipulation}
+#mv{display:grid;grid-template-columns:36px 1fr 1fr;gap:1px 4px;max-height:150px;overflow-y:auto;font-size:14px;margin:5px 0}
+#mv>span{align-self:center;color:var(--dim)}#mv button{display:flex;gap:8px;align-items:center;min-height:28px;padding:1px 5px;background:transparent;text-align:left}#mv .on,#vl .on{background:var(--ink);color:var(--bg)}#mv .bg,#vl .bg{width:18px;height:18px;font-size:10px;border-radius:6px 6px 6px 2px}
+#sum{width:100%;border-collapse:collapse;font-size:14px;margin-top:2px}#sum td{padding:2px 4px;border-top:1px solid var(--line)}#sum tr:first-child td{border:0;color:var(--dim)}#sum td:first-child{white-space:nowrap}#sum td+td{text-align:right;width:26%;overflow-wrap:anywhere}#sum td:first-child{padding-right:8px}#sum td .bg{margin-right:10px;vertical-align:middle}#sum .big td{font:600 17px Outfit,sans-serif}
+input,textarea{font-size:16px}input{min-height:36px;padding:5px 10px;width:100%;display:block}summary{cursor:pointer;padding:7px 0;font-weight:600;font-size:14px}
+.gl{margin:0 0 6px;display:grid;gap:4px}.gl button{display:block;width:100%;text-align:left;padding:5px 10px;font-size:14px}.gl small{display:block;font-weight:400;color:var(--dim);font-size:12px}
+textarea{width:100%;height:60px;padding:10px}progress{width:100%;height:6px;display:block;margin:0 0 4px;accent-color:var(--go)}
+footer{padding:2px 10px 12px;max-width:1280px;margin:auto}footer.dim{font-size:11px}
+</style>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="base"><rect x="11" y="36" width="26" height="6.5" rx="2.5"/></g>
+<symbol id="p" viewBox="0 0 48 48"><g fill="var(--pf)" stroke="var(--ps)" stroke-width="2" stroke-linejoin="round"><path d="M16 36c0-7 4.500-9 5-14h6c.5 5 5 7 5 14z"/><circle cx="24" cy="16" r="7"/><use href="#base"/></g></symbol>
+<symbol id="r" viewBox="0 0 48 48"><g fill="var(--pf)" stroke="var(--ps)" stroke-width="2" stroke-linejoin="round"><path d="M12 8h6v4h3.500V8h5v4H30V8h6v10l-4 4v14H16V22l-4-4z"/><path d="M16 22h16" stroke="var(--hi)"/><use href="#base"/></g></symbol>
+<symbol id="b" viewBox="0 0 48 48"><g fill="var(--pf)" stroke="var(--ps)" stroke-width="2" stroke-linejoin="round"><path d="M18 31h12l2 5H16z"/><path d="M24 9c7 5 9.500 10 9.500 14.500 0 5-4 8-9.500 8s-9.500-3-9.500-8C14.500 19 17 14 24 9z"/><circle cx="24" cy="7.500" r="3"/><path d="M28 16l-6 8" stroke="var(--hi)" stroke-width="2.600" stroke-linecap="round"/><use href="#base"/></g></symbol>
+<symbol id="n" viewBox="0 0 48 48"><g fill="var(--pf)" stroke="var(--ps)" stroke-width="2" stroke-linejoin="round"><path d="M15 36c0-8 8-9 8-15-3 1-5 5-9 5-3 0-5-3-4-5l6-9 1-7 6 4c11 0 16 9 14 27z"/><path d="M31 15c3 4 3.500 9 3 15" fill="none" stroke="var(--hi)" stroke-linecap="round"/><circle cx="20" cy="15.500" r="1.700" fill="var(--hi)" stroke="none"/><use href="#base"/></g></symbol>
+<symbol id="q" viewBox="0 0 48 48"><g fill="var(--pf)" stroke="var(--ps)" stroke-width="2" stroke-linejoin="round"><path d="M8 15l7 8 2.500-13L24 21l6.500-11L33 23l7-8-5 21H13z"/><circle cx="8" cy="13.500" r="2.600"/><circle cx="17.500" cy="8" r="2.600"/><circle cx="30.500" cy="8" r="2.600"/><circle cx="40" cy="13.500" r="2.600"/><path d="M14.500 31h19" stroke="var(--hi)"/><use href="#base"/></g></symbol>
+<symbol id="k" viewBox="0 0 48 48"><g fill="var(--pf)" stroke="var(--ps)" stroke-width="2" stroke-linejoin="round"><path d="M22 3.500h4V7h3.500v4H26v5h-4v-5h-3.500V7H22z"/><path d="M24 18c3-5 14-5 14 3 0 6-5 8-6 15H16c-1-7-6-9-6-15 0-8 11-8 14-3z"/><path d="M24 20v9M16 31h16" stroke="var(--hi)" stroke-linecap="round"/><use href="#base"/></g></symbol>
+</defs></svg>
+<header><h1><svg aria-hidden="true"><use href="#r"/></svg>Rooklight</h1><select id="so" aria-label="Sound"><option value="0">Sound off</option><option value="1">Move sounds</option><option value="2">Calm music</option></select></header>
+<main>
+<div id="left"><div class="who"><span id="n1">Black</span><time id="c1"></time></div>
+<div id="wrap"><div id="eval" hidden><i></i><span id="ev"></span></div><div id="box"><div id="bd"></div><svg id="arr" viewBox="0 0 80 80" aria-hidden="true"></svg><span id="pin" class="bg" hidden></span></div></div>
+<div class="who"><span id="n2">White</span><time id="c2"></time></div></div>
+<div id="right">
+<div id="prom" hidden><p><b>Promote to</b></p><div class="row"><button data-p="q">Queen</button><button data-p="r">Rook</button><button data-p="b">Bishop</button><button data-p="n">Knight</button></div></div>
+<section id="review">
+<div id="load"><h2>Review a game</h2><p class="dim">Import your games, or just move the pieces on the board.</p><button id="free">Free analysis board</button>
+<div class="row" style="align-items:end"><label for="un" style="flex:1 1 180px">Chess.com username<input id="un" autocomplete="off" spellcheck="false"></label><button class="go" id="imp">Import latest 5</button></div>
+<p id="ist" class="dim" aria-live="polite"></p>
+<div id="gl" class="gl"></div><button id="all" hidden>Analyse all</button>
+<details id="alt"><summary>Import another way</summary><p>Open <a id="man" href="#">your games this month</a>, select everything on that page, copy it and paste it below. You can also paste one PGN or a FEN position, or choose a PGN file downloaded from Chess.com.</p>
+<label for="pg" class="dim">Paste here</label><textarea id="pg"></textarea><div class="row"><button class="go" id="an">Import</button><label for="fl">PGN file<input id="fl" type="file" accept=".pgn,.txt,.json"></label></div></details><p id="er" aria-live="polite"></p></div>
+<div id="rep" hidden><div id="pr"><progress id="pb" max="1" value="0"></progress></div>
+<div id="nav"><button id="b0" aria-label="First move">&#171;</button><button id="b1" aria-label="Previous move">&#8249;</button><button id="b2" aria-label="Next move">&#8250;</button><button id="b3" aria-label="Last move">&#187;</button><button id="fp" aria-label="Flip board" style="font-size:15px">Flip</button></div>
+<div id="say" aria-live="polite"></div>
+<div id="lines"></div><p id="tip" aria-live="polite"></p>
+<div id="var" hidden><b>Your line</b><div id="vl"></div><button id="bk">Back to the game</button></div>
+<div class="row"><button class="go" id="sb" hidden>Show best move</button><button id="ry" hidden>Try again here</button></div>
+<div id="game"><svg id="graph" role="img" aria-label="Evaluation through the game"></svg><div id="mv"></div><button id="bm">My next mistake</button><details id="sd"><summary>Move ratings</summary><table id="sum"></table></details></div>
+<div class="row"><button id="ot">Other game</button><select id="ar" aria-label="Engine arrows"><option value="1">Top 3 arrows</option><option value="0">No arrows</option></select></div></div>
+</section></div></main>
+<footer class="dim">Engine: Stockfish 17.1, by the Stockfish developers, with the browser build by Nathan Rugg and Chess.com. Free software under <a href="engine-licence.txt">GPL v3</a>, <a href="https://github.com/nmrugg/stockfish.js">source code</a>. Move ratings are Rooklight's own and can differ from other sites.</footer>
+<script src="chess.js"></script><script src="app.js"></script></body></html>
