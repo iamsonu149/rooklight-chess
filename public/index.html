@@ -48,7 +48,9 @@ p{margin:4px 0 6px}.dim{color:var(--dim);font-size:13px}a{color:var(--go)}
 #say .gs{margin-top:6px;padding-top:5px;border-top:1px solid var(--line);font-size:13px}#sg{background:var(--up);border-radius:9px;padding:8px 10px;font-size:14px}
 #lines{display:grid;gap:3px;margin-top:5px}.ln{display:grid;grid-template-columns:18px auto minmax(0,1fr) auto;gap:7px;align-items:center;text-align:left;min-height:32px;padding:2px 8px;font-size:14px;width:100%}.ln i{width:17px;height:17px;border-radius:50%;color:#0c181d;font:700 11px/17px Outfit,sans-serif;text-align:center}.ln span{font-weight:400;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ln b{font-variant-numeric:tabular-nums}.wait{background:var(--up);border-radius:9px;opacity:.5}
 #tip{min-height:18px;font-size:13px;color:var(--dim);margin:3px 0}.quiz #lines,.quiz #tip,.why #lines,.why #tip{display:none}#opn{margin:2px 0 5px}#opn button{min-height:24px;padding:0 7px;font-size:13px;color:var(--go)}
-#nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 5px}#nav button{font-size:18px;padding:0;min-height:38px}
+#nav{display:grid;grid-template-columns:repeat(4,1fr) auto auto;gap:4px;margin:0 0 5px}#nav button{font-size:18px;padding:0;min-height:38px}#nav #fp,#nav #mt{padding:0 10px}#nav #mt{font-size:15px}#mt[aria-pressed=true]{background:#46cf80;color:#08301a}#ml{margin:0 0 5px}.up{color:#5fe09a}.dn{color:#ff8fc0}
+.who .mt{flex:none;display:flex;align-items:center;margin:0 auto 0 8px;--pf:#a9c0c6;--ps:#12232b;--hi:#12232b}.mt[hidden]{display:none}.mt i{display:flex}.mt svg{width:18px;height:18px;margin-right:-9px}.mt i:not(:empty){margin-right:9px}.mt b{margin-left:2px;font:600 14px Outfit,sans-serif;font-variant-numeric:tabular-nums}.mt b:not(.up):not(.dn){color:var(--dim)}
+#bd button.hu:not(.s){background:#46cf80;box-shadow:inset 0 0 0 4px #0b7a3d}#bd button.ht:not(.s){background:#ff86bb;box-shadow:inset 0 0 0 4px #b3175f}
 #var{background:var(--up);border-radius:9px;padding:6px 8px;margin:5px 0}#vl{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}#vl button{min-height:30px;padding:1px 7px;font-size:14px;display:flex;gap:6px;align-items:center;background:var(--card)}#bk{background:var(--card)}
 #graph{width:100%;height:46px;display:block;border-radius:10px;background:#0a161b;cursor:pointer;touch-action:manipulation}
 #mv{display:grid;grid-template-columns:36px 1fr 1fr;gap:1px 4px;max-height:150px;overflow-y:auto;font-size:14px;margin:5px 0}
@@ -70,9 +72,9 @@ footer{padding:2px 10px 12px;max-width:1280px;margin:auto}footer.dim{font-size:1
 </defs></svg>
 <header><h1><svg aria-hidden="true"><use href="#r"/></svg>Rooklight</h1><button id="vo" aria-pressed="true">Voice on</button><select id="so" aria-label="Sound"><option value="0">Sound off</option><option value="1">Move sounds</option><option value="2">Calm music</option></select></header>
 <main>
-<div id="left"><div class="who"><span id="n1">Black</span><time id="c1"></time></div>
+<div id="left"><div class="who"><span id="n1">Black</span><span id="m1" class="mt" role="img" hidden></span><time id="c1"></time></div>
 <div id="wrap"><div id="eval" hidden><i></i><span id="ev"></span></div><div id="box"><div id="bd"></div><svg id="arr" viewBox="0 0 80 80" aria-hidden="true"></svg><span id="pin" class="bg" hidden></span></div></div>
-<div class="who"><span id="n2">White</span><time id="c2"></time></div></div>
+<div class="who"><span id="n2">White</span><span id="m2" class="mt" role="img" hidden></span><time id="c2"></time></div></div>
 <div id="right">
 <div id="prom" hidden><p><b>Promote to</b></p><div class="row"><button data-p="q">Queen</button><button data-p="r">Rook</button><button data-p="b">Bishop</button><button data-p="n">Knight</button></div></div>
 <section id="review">
@@ -83,7 +85,8 @@ footer{padding:2px 10px 12px;max-width:1280px;margin:auto}footer.dim{font-size:1
 <details id="alt"><summary>Import another way</summary><p>Open <a id="man" href="#">your games this month</a>, select everything on that page, copy it and paste it below. You can also paste one PGN or a FEN position, or choose a PGN file downloaded from Chess.com.</p>
 <label for="pg" class="dim">Paste here</label><textarea id="pg"></textarea><div class="row"><button class="go" id="an">Import</button><label for="fl">PGN file<input id="fl" type="file" accept=".pgn,.txt,.json"></label></div></details><p id="er" aria-live="polite"></p></div>
 <div id="rep" hidden><div id="pr"><progress id="pb" max="1" value="0"></progress></div>
-<div id="nav"><button id="b0" aria-label="First move">&#171;</button><button id="b1" aria-label="Previous move">&#8249;</button><button id="b2" aria-label="Next move">&#8250;</button><button id="b3" aria-label="Last move">&#187;</button><button id="fp" aria-label="Flip board" style="font-size:15px">Flip</button></div>
+<div id="nav"><button id="b0" aria-label="First move">&#171;</button><button id="b1" aria-label="Previous move">&#8249;</button><button id="b2" aria-label="Next move">&#8250;</button><button id="b3" aria-label="Last move">&#187;</button><button id="fp" aria-label="Flip board" style="font-size:15px">Flip</button><button id="mt" aria-pressed="false">Material</button></div>
+<p id="ml" class="dim" aria-live="polite" hidden></p>
 <div id="say" aria-live="polite"></div>
 <div id="lines"></div><p id="tip" aria-live="polite"></p>
 <div id="var" hidden><b>Your line</b><div id="vl"></div><button id="bk">Back to the game</button></div>

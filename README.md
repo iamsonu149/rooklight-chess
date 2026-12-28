@@ -7,6 +7,7 @@ A chess analysis board that runs in the browser.
 - Every game is searched to the same depth with the same limits, so it always gets the same ratings
 - A reason for every mistake, and **Show why** plays the moves that punish it on the board
 - Shows where a game left known openings, and reads moves, reasons and game summaries aloud with the browser's own voice
+- The material difference beside each player, and a **Material** button that colours the extra pieces on the board
 - Top three engine moves as arrows on every position, and any piece can be moved to try an idea
 
 Everything is static. Analysis runs on the visitor's own device, and results are kept in that browser's storage.

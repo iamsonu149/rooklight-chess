@@ -66,8 +66,25 @@ addEventListener("pointerdown",wake);addEventListener("keydown",wake);
 
 // Board
 let g=new Chess(),flip=false,sel=null,last=null,can=()=>false,onMove=()=>{},drag=null;
+const SQN=[];for(const f of FL)for(let r=1;r<9;r++)SQN.push(f+r);
 const SQ=[];for(let i=0;i<64;i++){const b=document.createElement("button");b.innerHTML='<svg aria-hidden="true"><use/></svg><small class="n"></small><small class="f"></small>';$("bd").append(b);SQ.push(b)}
-function draw(){const tg=sel?g.moves({square:sel,verbose:true}).map(m=>m.to):[],chk=g.in_check()?g.turn():null;
+// Material: what each side has more of. The numbers always show; the button colours the extra pieces on the board
+let hot=store("rl-mat")===1;
+const PCS=["q","r","b","n","p"],SGN=n=>n?(n>0?"+":"\u2212")+Math.abs(n):"0";
+function material(){const N={w:{},b:{}},at0=[];for(const c of"wb")for(const t of PCS)N[c][t]=0;for(const q of SQN){const p=g.get(q);if(p){at0.push([q,p]);if(p.type!=="k")N[p.color][p.type]++}}
+const more={w:{},b:{}};let d=0;for(const t of PCS){const n=N.w[t]-N.b[t];d+=n*V[t];if(n)more[n>0?"w":"b"][t]=Math.abs(n)}return{d,more,at0}}
+// Which piece counts as the extra one: the one whose opposite number (same starting file) has gone
+function extras(m){const T=cur(),from={};if(T)for(const z of T.M.slice(0,tryAt===null?at:tryAt)){const o=from[z.from]||z.from;delete from[z.from];from[z.to]=o;if(/[kq]/.test(z.flags)){const r=z.from[1],k=z.flags.includes("k");from[(k?"f":"d")+r]=(k?"h":"a")+r;delete from[(k?"h":"a")+r]}}
+const twin=o=>o[0]+(9-o[1]),L=m.at0.map(([q,p])=>({q,p,o:from[q]||q})),out={w:[],b:[]};
+for(const c of"wb")for(const t in m.more[c]){const foe=new Set(L.filter(x=>x.p.color!==c&&x.p.type===t).map(x=>x.o));out[c].push(...L.filter(x=>x.p.color===c&&x.p.type===t&&!foe.has(twin(x.o))).sort((a,b)=>a.o<b.o?-1:1).slice(0,m.more[c][t]).map(x=>x.q))}return out}
+function weigh(){const on=!!A,m=on?material():null;for(const[j,c]of[["m1",flip?"w":"b"],["m2",flip?"b":"w"]]){const z=$(j);z.hidden=!on;if(!on)continue;const n=c==="w"?m.d:-m.d;
+z.innerHTML=PCS.map(t=>`<i>${`<svg aria-hidden="true"><use href="#${t}"/></svg>`.repeat(m.more[c][t]||0)}</i>`).join("")+`<b class="${n>0?"up":n<0?"dn":""}">${SGN(n)}</b>`;z.setAttribute("aria-label",`Material ${n>0?"plus":n<0?"minus":""} ${Math.abs(n)}`)}
+$("mt").setAttribute("aria-pressed",hot);const l=$("ml");l.hidden=!on||!hot;if(!on||!hot)return;const X=extras(m),me=isMe(A.b)&&!isMe(A.w)?"b":"w",foe=me==="w"?"b":"w";
+SQ.forEach(b=>b.classList.add(...(X[me].includes(b.dataset.q)?["hu"]:X[foe].includes(b.dataset.q)?["ht"]:[])));
+const own=c=>PCS.filter(t=>m.more[c][t]).map(t=>`${m.more[c][t]} ${NM[t]}${m.more[c][t]>1?"s":""}`),say=(c,k,w)=>own(c).length?[`<b class="${k}">${w}</b>: ${c==="w"?"White":"Black"} is ahead by ${join(own(c))}.`]:[];
+l.innerHTML=[...say(me,"up","Green"),...say(foe,"dn","Pink")].join(" ")||"Both sides have the same pieces."}
+function draw(){paintBoard();weigh()}
+function paintBoard(){const tg=sel?g.moves({square:sel,verbose:true}).map(m=>m.to):[],chk=g.in_check()?g.turn():null;
 SQ.forEach((b,i)=>{const x=i%8,y=i>>3,f=flip?7-x:x,r=flip?y+1:8-y,q=FL[f]+r,p=g.get(q);b.dataset.q=q;
 b.className=((f+r)%2?"l":"d")+(last&&(last.from===q||last.to===q)?" m":"")+(sel===q?" s":"")+(chk&&p&&p.type==="k"&&p.color===chk?" c":"")+(tg.includes(q)?" t":"");
 const s=b.children[0];s.style.transform="";s.setAttribute("class",p?p.color:"");s.style.visibility=p?"":"hidden";s.firstChild.setAttribute("href","#"+(p?p.type:"p"));
@@ -257,6 +274,7 @@ const ro=new ResizeObserver(()=>A&&!$("rep").hidden&&graph());ro.observe($("grap
 function summary(){const c=(k,s)=>A.X.filter((x,i)=>x.k===k&&A.M[i].color===s).length,esc=t=>String(t).replace(/[&<>"']/g,z=>"&#"+z.charCodeAt()+";");
 $("sum").innerHTML=`<tr><td></td><td>${esc(A.w)}</td><td>${esc(A.b)}</td></tr><tr class="big"><td>Accuracy</td><td>${acc("w")}%</td><td>${acc("b")}%</td></tr>`+Object.keys(R).filter(k=>c(k,"w")+c(k,"b")||["brilliant","great","best","mistake","blunder"].includes(k)).map(k=>`<tr><td>${badge(k)}${R[k][2]}</td><td>${c(k,"w")}</td><td>${c(k,"b")}</td></tr>`).join("")}
 $("b0").onclick=()=>{U=null;go(0,false)};$("b1").onclick=()=>go(at-1,false);$("b2").onclick=()=>go(at+1,false);$("b3").onclick=()=>go(cur().M.length,false);$("bk").onclick=()=>{const b=U.why&&U.why.i<A.M.length?U.why.i+1:U.base;U=null;go(b)};$("fp").onclick=()=>{flip=!flip;names();go(at)};
+$("mt").onclick=()=>{hot=!hot;store("rl-mat",hot?1:0);draw()};
 $("sb").onclick=()=>{const T=cur(),b=T.E[at-1].best;go(at-1);const h=new Chess(cur().F[at]),m=h.move(obj(b));if(m)branch(m)};
 $("ar").value=store("rl-ar")||"1";$("ar").onchange=()=>{store("rl-ar",$("ar").value);if(A)look()};
 $("bm").onclick=()=>{U=null;const me=isMe(A.b)?"b":"w";for(let j=1;j<=A.M.length;j++){const i=(at-1+j+A.M.length)%A.M.length,x=A.X[i];if(x&&A.M[i].color===me&&["mistake","blunder","miss"].includes(x.k)){go(i+1,false);return}}};
