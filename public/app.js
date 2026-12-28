@@ -17,14 +17,14 @@ const known=T=>{let n=0;if(!OP||!T.F[0].startsWith("rnbqkbnr/pppppppp/8/8/8/8/PP
 const opening=(T,n)=>{for(let i=Math.min(n,known(T));i>0;i--){const k=opAt(T.F[i]);if(k>=0)return OP.names[k]}return""};
 
 // Engine: each one is a worker that runs one search at a time
-function Engine(){let W=null,chain=Promise.resolve(),line=()=>{},ready=null,K=1;
-function start(file){return new Promise((ok,no)=>{const w=new Worker(file),t=setTimeout(()=>{w.terminate();no(Error("engine"))},90000),bad=()=>{clearTimeout(t);w.terminate();no(Error("engine"))};w.onerror=bad;w.onmessage=e=>{if(String(e.data)==="uciok"){clearTimeout(t);W=w;if(K===1)w.postMessage("setoption name UCI_AnalyseMode value true");w.onmessage=e=>line(String(e.data));w.onerror=()=>{};w.postMessage("setoption name Contempt value 0");w.postMessage("setoption name Hash value 32");ok()}};w.postMessage("uci")})}
+function Engine(){let W=null,chain=Promise.resolve(),line=()=>{},fail=()=>{},ready=null,K=1;
+function start(file){return new Promise((ok,no)=>{const w=new Worker(file),t=setTimeout(()=>{w.terminate();no(Error("engine"))},90000),bad=()=>{clearTimeout(t);w.terminate();no(Error("engine"))};w.onerror=bad;w.onmessage=e=>{if(String(e.data)==="uciok"){clearTimeout(t);W=w;if(K===1)w.postMessage("setoption name UCI_AnalyseMode value true");w.onmessage=e=>line(String(e.data));w.onerror=()=>{w.terminate();W=ready=null;fail(Error("engine"))};w.postMessage("setoption name Contempt value 0");w.postMessage("setoption name Hash value 32");ok()}};w.postMessage("uci")})}
 // engine19.js loads engine19.wasm from beside itself; the older plain JavaScript build is the fallback
 function boot(){return ready||(ready=start("engine19.js").catch(()=>{K=.72;return start("stockfish.js")}))}
-function search(fen,{depth=12,ms=0,pv=1,fresh,on,alive}={}){const run=async()=>{await boot();if(alive&&!alive())return null;return new Promise(ok=>{const L=[],w=fen.split(" ")[1]==="w"?1:-1;
+function search(fen,{depth=12,ms=0,nodes=0,pv=1,fresh,on,alive}={}){const run=async()=>{await boot();if(alive&&!alive())return null;return new Promise((ok,no)=>{fail=no;const L=[],w=fen.split(" ")[1]==="w"?1:-1;
 line=l=>{const m=/ multipv (\d+) .*?score (cp|mate) (-?\d+).* pv (.+)/.exec(l);if(m&&!/bound/.test(l)){const v=+m[3];L[m[1]-1]={cp:w*(m[2]==="cp"?Math.round(v*K):(v>0?10000-v:-10000-v)),mate:m[2]==="mate"?w*v:null,pv:m[4].trim().split(" ")};if(on&&+m[1]===1)on(L.filter(Boolean).slice())}
 const b=/^bestmove (\S+)/.exec(l);if(b){line=()=>{};ok({best:b[1],lines:L.filter(Boolean)})}};
-W.postMessage("setoption name MultiPV value "+pv);if(fresh)W.postMessage("ucinewgame");W.postMessage("position fen "+fen);W.postMessage(`go depth ${K===1?depth:Math.min(depth,12)}`+(ms?` movetime ${ms}`:""))})};
+W.postMessage("setoption name MultiPV value "+pv);if(fresh)W.postMessage("ucinewgame");W.postMessage("position fen "+fen);W.postMessage(`go depth ${K===1?depth:Math.min(depth,12)}`+(ms?` movetime ${ms}`:"")+(nodes?` nodes ${nodes}`:""))})};
 const p=chain.then(run,run);chain=p.catch(()=>{});return p}
 return{search,stop:()=>W&&W.postMessage("stop"),quit:()=>W&&W.terminate()}}
 // One engine follows the board. A small team shares the game analysis and is let go when idle
@@ -93,7 +93,7 @@ const d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-8,ArrowDown:8}[e.key];if(d){e.preven
 let A=null,U=null,at=0,tryAt=null,live=0,busy=false;
 const cur=()=>U||A; // U is your own line, branching off the game A
 let MY=[],run=0;
-const AN="rl-d15"; // saved analyses: a new name whenever the search changes
+const AN="rl-d15n"; // saved analyses: a new name whenever the search changes
 const FULL=t=>{t=t.trim();if(t.startsWith("{")||t.startsWith("[{")){const j=JSON.parse(t),a=(j.games||j).filter(x=>x.pgn&&(!x.rules||x.rules==="chess")).sort((a,b)=>b.end_time-a.end_time);return a.map(x=>x.pgn)}return t.split(/\r?\n(?=\[Event )/).filter(x=>/\d\.\s*\S/.test(x))};
 function add(P,sort){const N=P.map(p=>{const T=parse({p});return T&&{w:T.w,b:T.b,r:T.r,d:T.d,t:(/\[EndTime "([^"]+)/.exec(p)||[,""])[1].split(" ")[0].padStart(8,"0"),m:T.S.join(" ")}}).filter(Boolean);if(!N.length)return 0;if(sort)N.sort((a,b)=>(b.d+b.t).localeCompare(a.d+a.t));MY=N.slice(0,5);store("rl-my",MY);games();return MY.length}
 function games(){const C=store(AN)||{},mk=x=>{const b=document.createElement("button"),t=document.createElement("span"),z=document.createElement("small"),me=isMe(x.w)?"w":isMe(x.b)?"b":"",won=x.r==="1/2-1/2"?"Draw":me&&(x.r==="1-0")===(me==="w")?"Won":me?"Lost":x.r;
@@ -131,9 +131,9 @@ const H=h.header(),M=h.history({verbose:true}),x=new Chess(H.SetUp==="1"&&H.FEN?
 return{M,S:M.map(m=>m.san),F,E:[],X:[],w:o.w||H.White||"White",b:o.b||H.Black||"Black",r:o.r||H.Result||"*",d:o.d||(H.Date||"").replace(/\./g,"-"),done:false}}
 const kid=T=>T.S.join(" ");
 async function evaluate(T,step,alive){await opReady;const C=store(AN)||{},id=kid(T);if(C[id]){T.E=C[id];T.M.forEach((_,i)=>rate(T,i));T.done=true;return true}
-// Fixed depth and a clean start for every position, so a game always gets the same ratings
+// Fixed depth, a node limit for rare runaway searches and a clean start: a game always gets the same ratings
 const done=[];let nx=0,dn=0;const one=async(e,i)=>{const f=T.F[i],c=new Chess(f),n=c.moves().length;if(c.game_over()&&(!n||c.in_draw()))return{cp:c.in_checkmate()?(c.turn()==="w"?-10000:10000):0,mate:null,two:null,n,best:null,pv:[],end:c.in_checkmate()?"Checkmate":"Draw"};
-const r=await e.search(f,{depth:15,pv:2,fresh:true,alive});if(!r)return null;const l=r.lines[0]||{cp:0,mate:null,pv:[]};return{cp:l.cp,mate:l.mate,two:r.lines[1]?r.lines[1].cp:null,n,best:l.pv[0]||r.best,pv:l.pv.slice(0,12)}};
+const r=await e.search(f,{depth:15,nodes:1e6,pv:2,fresh:true,alive});if(!r)return null;const l=r.lines[0]||{cp:0,mate:null,pv:[]};return{cp:l.cp,mate:l.mate,two:r.lines[1]?r.lines[1].cp:null,n,best:l.pv[0]||r.best,pv:l.pv.slice(0,12)}};
 try{await Promise.all(hire().map(async e=>{while(nx<T.F.length&&alive()){const i=nx++;done[i]=await one(e,i);while(alive()&&done[dn]){T.E[dn]=done[dn];if(dn)rate(T,dn-1);step(dn);dn++}}}))}finally{rest()}if(!alive()||dn<T.F.length)return false;
 T.done=true;const D=store(AN)||{},I=store(AN+"-who")||{};D[id]=T.E;I[id]=[T.w,T.b,T.r,T.d];const k=Object.keys(D);while(k.length>60){const z=k.shift();delete D[z];delete I[z]}store(AN,D);store(AN+"-who",I);return true}
 const isMe=n=>n.toLowerCase()===($("un").value||"").trim().toLowerCase();
@@ -146,7 +146,7 @@ const whose=(T,c)=>isMe(c==="w"?T.w:T.b)?"You":c==="w"?"White":"Black";
 const reason=(T,i,best,reply)=>Explain.why({f0:T.F[i],f1:T.F[i+1],m:T.M[i],e0:T.E[i],e1:T.E[i+1],best:best||T.E[i].pv,reply:reply||T.E[i+1].pv,who:whose(T,T.M[i].color)});
 // The first text comes from the quick analysis and names a lost piece only when it is clear. A longer search then settles it
 const quick=(T,i)=>{const r=reason(T,i),n=r.end?Math.abs(r.end.net):0;if(/mate/.test(r.kind)||n>=3)return r.text;const b=sanLine(T.F[i],T.E[i].pv,1)[0];return b?`Best was ${b}.`:""};
-async function settleWhy(T,i,ok){T.Y=T.Y||[];if(T.Y[i])return T.Y[i];if(!T.E[i]||!T.E[i+1])return null;const C=hire(),go=(e,f)=>e.search(f,{depth:17,fresh:true,alive:ok});let a,b;try{[a,b]=await Promise.all([go(C[0],T.F[i+1]),go(C[1]||C[0],T.F[i])])}finally{rest()}if(!a||!b)return null;
+async function settleWhy(T,i,ok){T.Y=T.Y||[];if(T.Y[i])return T.Y[i];if(!T.E[i]||!T.E[i+1])return null;const C=hire(),go=(e,f)=>e.search(f,{depth:17,nodes:15e5,fresh:true,alive:ok});let a,b;try{[a,b]=await Promise.all([go(C[0],T.F[i+1]),go(C[1]||C[0],T.F[i])])}finally{rest()}if(!a||!b)return null;
 const pv=(r,e)=>r.lines[0]&&r.lines[0].pv.length>=e.pv.length?r.lines[0].pv:e.pv;return T.Y[i]=reason(T,i,pv(b,T.E[i]),pv(a,T.E[i+1]))}
 function why(i){const T=cur(),m=T.M[i],b=T.E[i],k=T.X[i].k,L=sanLine(T.F[i],b.pv,1);let t="";
 if(BADS.includes(k))t=T.Y&&T.Y[i]?T.Y[i].text:quick(T,i);else if(k==="brilliant"){const r=sanLine(T.F[i+1],T.E[i+1].pv);t="It gives up material, and it works. "+(r.length?"Main line: "+r.join(" "):"")}else if(k==="great")t="The only move that keeps this result. Everything else is clearly worse.";else if(k==="book")t=opening(T,i+1)||"A known opening move.";else if(k==="forced")t="The only legal move.";else if(L.length&&uci(m)!==b.best)t=`The engine slightly prefers ${L[0]}.`;
@@ -257,5 +257,5 @@ can=()=>true;
 onMove=m=>{if(!A)open(blank(new Chess().fen()));if(tryAt!==null)tryMove(m);else branch(m)};
 $("n1").textContent="Black";$("n2").textContent="White";$("c1").hidden=$("c2").hidden=true;
 games();draw();opReady.then(()=>{games();if(A)theory()});
-try{["rl-an17","rl-an19"].forEach(k=>localStorage.removeItem(k))}catch(e){}
+try{["rl-an17","rl-an19","rl-d15","rl-d15-who"].forEach(k=>localStorage.removeItem(k))}catch(e){}
 }
