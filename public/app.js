@@ -160,8 +160,8 @@ $("free").onclick=()=>{open(blank(new Chess().fen()))};
 const blank=f=>({M:[],S:[],F:[f],E:[],X:[],w:"White",b:"Black",done:false});
 const whose=(T,c)=>isMe(c==="w"?T.w:T.b)?"You":c==="w"?"White":"Black";
 const reason=(T,i,best,reply)=>Explain.why({f0:T.F[i],f1:T.F[i+1],m:T.M[i],e0:T.E[i],e1:T.E[i+1],best:best||T.E[i].pv,reply:reply||T.E[i+1].pv,who:whose(T,T.M[i].color)});
-// The first text comes from the quick analysis and names a lost piece only when it is clear. A longer search then settles it
-const quick=(T,i)=>{const r=reason(T,i),n=r.end?Math.abs(r.end.net):0;if(/mate/.test(r.kind)||n>=3)return r.text;const b=sanLine(T.F[i],T.E[i].pv,1)[0];return b?`Best was ${b}.`:""};
+// The first text comes from the quick analysis and names a reason only for a checkmate. A longer search then finds the rest
+const quick=(T,i)=>{const r=reason(T,i);if(/mate/.test(r.kind))return r.text;const b=sanLine(T.F[i],T.E[i].pv,1)[0];return b?`Best was ${b}.`:""};
 async function settleWhy(T,i,ok){T.Y=T.Y||[];if(T.Y[i])return T.Y[i];if(!T.E[i]||!T.E[i+1])return null;const C=hire(),go=(e,f)=>e.search(f,{depth:17,nodes:15e5,fresh:true,alive:ok});let a,b;try{[a,b]=await Promise.all([go(C[0],T.F[i+1]),go(C[1]||C[0],T.F[i])])}finally{rest()}if(!a||!b)return null;
 const pv=(r,e)=>r.lines[0]&&r.lines[0].pv.length>=e.pv.length?r.lines[0].pv:e.pv;return T.Y[i]=reason(T,i,pv(b,T.E[i]),pv(a,T.E[i+1]))}
 function why(i){const T=cur(),m=T.M[i],b=T.E[i],k=T.X[i].k,L=sanLine(T.F[i],b.pv,1);let t="";
