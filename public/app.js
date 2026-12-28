@@ -139,7 +139,7 @@ function swap(h,sq){let b=0,c=null;for(const m of h.moves({verbose:true}))if(m.c
 const prize=m=>(m.captured?V[m.captured]:0)+(m.promotion?V[m.promotion]-1:0);
 function playOut(h,d,lo=0,hi=99){let best=0;if(!d||hi<=0)return 0;for(const m of h.moves({verbose:true}).filter(m=>m.captured||m.promotion==="q").sort((x,y)=>prize(y)-prize(x)||V[x.piece]-V[y.piece])){h.move(m);const v=prize(m)-playOut(h,d-1,prize(m)-hi,prize(m)-Math.max(lo,best));h.undo();if(v>best)best=v;if(best>=hi)break}return best}
 function loose(h){let x=0;for(const m of h.moves({verbose:true}))if(m.captured&&V[m.captured]>=3){h.move(m);const n=V[m.captured]-swap(h,m.to),r=n<=x?0:prize(m)-playOut(h,4);h.undo();x=Math.max(x,Math.min(n,r))}return x}
-function gives(before,m,after){const h=new Chess(after),got=m.captured?V[m.captured]:0;if(h.game_over())return false;
+function gives(before,m,after){const h=new Chess(after),got=prize(m);if(h.game_over())return false;
 for(const z of h.moves({verbose:true}))if(z.captured&&z.to===m.to&&V[z.captured]>=3){h.move(z);const n=V[z.captured]-swap(h,z.to);h.undo();if(n-got>=1)return true}
 const now=loose(h);if(now-got<1)return false;if(new Chess(before).in_check())return true;const p=before.split(" ");p[1]=p[1]==="w"?"b":"w";p[3]="-";return loose(new Chess(p.join(" ")))<now}
 // Move ratings, tuned to sit close to Chess.com's Game Review. They use both players' ratings where the game gives them (0 = unknown, treated as 1300)
