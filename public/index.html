@@ -18,7 +18,7 @@ button.go{background:var(--go);color:var(--gt)}
 <style>
 header{height:40px;padding:0 max(8px,1vw);display:flex;gap:4px;align-items:center}
 header h1{font-size:18px;display:flex;gap:6px;align-items:center;margin-right:auto}header h1 svg{width:24px;height:24px;--pf:#ff9d7a;--ps:#12232b;--hi:#12232b}
-header a{color:var(--dim);text-decoration:none;font-weight:600;font-size:14px;padding:8px 10px}header select{background:var(--card);font-size:14px;min-height:32px;max-width:130px}
+header a{color:var(--dim);text-decoration:none;font-weight:600;font-size:14px;padding:8px 10px}header button{background:transparent;color:var(--dim);font-size:14px;min-height:32px;padding:4px 8px}header button[aria-pressed=true]{color:var(--ink)}header select{background:var(--card);font-size:14px;min-height:32px;max-width:130px}
 /* The board takes all the room the screen allows; the panel gets what is left */
 main{padding:0 0 8px}#left{width:min(100%,max(280px,calc(100vh - 150px)));width:min(100%,max(280px,calc(100dvh - 150px)));margin:auto}
 #right{padding:6px 8px;max-width:760px;margin:auto}
@@ -45,8 +45,9 @@ main{display:grid;grid-template-columns:minmax(0,calc(100vh - 74px)) minmax(280p
 .row{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.row label{font-size:13px;color:var(--dim)}.row button,.row select{font-size:14px}
 p{margin:4px 0 6px}.dim{color:var(--dim);font-size:13px}a{color:var(--go)}
 #say{display:flex;gap:8px;align-items:flex-start;background:linear-gradient(var(--c,transparent),var(--c,transparent)) 0 0/100% 3px no-repeat var(--up);border-radius:9px;padding:8px 9px 6px;min-height:70px;font-size:14px}#say p{margin:1px 0;overflow-wrap:anywhere}#say b{font:600 15px Outfit,sans-serif}#say .bg{width:26px;height:26px;font-size:14px}
+#say .gs{margin-top:6px;padding-top:5px;border-top:1px solid var(--line);font-size:13px}#sg{background:var(--up);border-radius:9px;padding:8px 10px;font-size:14px}
 #lines{display:grid;gap:3px;margin-top:5px}.ln{display:grid;grid-template-columns:18px auto minmax(0,1fr) auto;gap:7px;align-items:center;text-align:left;min-height:32px;padding:2px 8px;font-size:14px;width:100%}.ln i{width:17px;height:17px;border-radius:50%;color:#0c181d;font:700 11px/17px Outfit,sans-serif;text-align:center}.ln span{font-weight:400;font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ln b{font-variant-numeric:tabular-nums}.wait{background:var(--up);border-radius:9px;opacity:.5}
-#tip{min-height:18px;font-size:13px;color:var(--dim);margin:3px 0}.quiz #lines,.quiz #tip{display:none}
+#tip{min-height:18px;font-size:13px;color:var(--dim);margin:3px 0}.quiz #lines,.quiz #tip,.why #lines,.why #tip{display:none}#opn{margin:2px 0 5px}#opn button{min-height:24px;padding:0 7px;font-size:13px;color:var(--go)}
 #nav{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:0 0 5px}#nav button{font-size:18px;padding:0;min-height:38px}
 #var{background:var(--up);border-radius:9px;padding:6px 8px;margin:5px 0}#vl{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}#vl button{min-height:30px;padding:1px 7px;font-size:14px;display:flex;gap:6px;align-items:center;background:var(--card)}#bk{background:var(--card)}
 #graph{width:100%;height:46px;display:block;border-radius:10px;background:#0a161b;cursor:pointer;touch-action:manipulation}
@@ -67,7 +68,7 @@ footer{padding:2px 10px 12px;max-width:1280px;margin:auto}footer.dim{font-size:1
 <symbol id="q" viewBox="0 0 48 48"><g fill="var(--pf)" stroke="var(--ps)" stroke-width="2" stroke-linejoin="round"><path d="M8 15l7 8 2.500-13L24 21l6.500-11L33 23l7-8-5 21H13z"/><circle cx="8" cy="13.500" r="2.600"/><circle cx="17.500" cy="8" r="2.600"/><circle cx="30.500" cy="8" r="2.600"/><circle cx="40" cy="13.500" r="2.600"/><path d="M14.500 31h19" stroke="var(--hi)"/><use href="#base"/></g></symbol>
 <symbol id="k" viewBox="0 0 48 48"><g fill="var(--pf)" stroke="var(--ps)" stroke-width="2" stroke-linejoin="round"><path d="M22 3.500h4V7h3.500v4H26v5h-4v-5h-3.500V7H22z"/><path d="M24 18c3-5 14-5 14 3 0 6-5 8-6 15H16c-1-7-6-9-6-15 0-8 11-8 14-3z"/><path d="M24 20v9M16 31h16" stroke="var(--hi)" stroke-linecap="round"/><use href="#base"/></g></symbol>
 </defs></svg>
-<header><h1><svg aria-hidden="true"><use href="#r"/></svg>Rooklight</h1><select id="so" aria-label="Sound"><option value="0">Sound off</option><option value="1">Move sounds</option><option value="2">Calm music</option></select></header>
+<header><h1><svg aria-hidden="true"><use href="#r"/></svg>Rooklight</h1><button id="vo" aria-pressed="true">Voice on</button><select id="so" aria-label="Sound"><option value="0">Sound off</option><option value="1">Move sounds</option><option value="2">Calm music</option></select></header>
 <main>
 <div id="left"><div class="who"><span id="n1">Black</span><time id="c1"></time></div>
 <div id="wrap"><div id="eval" hidden><i></i><span id="ev"></span></div><div id="box"><div id="bd"></div><svg id="arr" viewBox="0 0 80 80" aria-hidden="true"></svg><span id="pin" class="bg" hidden></span></div></div>
@@ -78,7 +79,7 @@ footer{padding:2px 10px 12px;max-width:1280px;margin:auto}footer.dim{font-size:1
 <div id="load"><h2>Review a game</h2><p class="dim">Import your games, or just move the pieces on the board.</p><button id="free">Free analysis board</button>
 <div class="row" style="align-items:end"><label for="un" style="flex:1 1 180px">Chess.com username<input id="un" autocomplete="off" spellcheck="false"></label><button class="go" id="imp">Import latest 5</button></div>
 <p id="ist" class="dim" aria-live="polite"></p>
-<div id="gl" class="gl"></div><button id="all" hidden>Analyse all</button>
+<div id="gl" class="gl"></div><div class="row"><button id="all" hidden>Analyse all</button><button id="sm" hidden>Summary of my games</button></div><p id="sg" aria-live="polite" hidden></p>
 <details id="alt"><summary>Import another way</summary><p>Open <a id="man" href="#">your games this month</a>, select everything on that page, copy it and paste it below. You can also paste one PGN or a FEN position, or choose a PGN file downloaded from Chess.com.</p>
 <label for="pg" class="dim">Paste here</label><textarea id="pg"></textarea><div class="row"><button class="go" id="an">Import</button><label for="fl">PGN file<input id="fl" type="file" accept=".pgn,.txt,.json"></label></div></details><p id="er" aria-live="polite"></p></div>
 <div id="rep" hidden><div id="pr"><progress id="pb" max="1" value="0"></progress></div>
@@ -86,9 +87,9 @@ footer{padding:2px 10px 12px;max-width:1280px;margin:auto}footer.dim{font-size:1
 <div id="say" aria-live="polite"></div>
 <div id="lines"></div><p id="tip" aria-live="polite"></p>
 <div id="var" hidden><b>Your line</b><div id="vl"></div><button id="bk">Back to the game</button></div>
-<div class="row"><button class="go" id="sb" hidden>Show best move</button><button id="ry" hidden>Try again here</button></div>
-<div id="game"><svg id="graph" role="img" aria-label="Evaluation through the game"></svg><div id="mv"></div><button id="bm">My next mistake</button><details id="sd"><summary>Move ratings</summary><table id="sum"></table></details></div>
+<div class="row"><button class="go" id="wy" hidden>Show why</button><button id="sb" hidden>Best move</button><button id="ry" hidden>Try again</button></div>
+<div id="game"><p id="opn" class="dim" hidden></p><svg id="graph" role="img" aria-label="Evaluation through the game"></svg><div id="mv"></div><button id="bm">My next mistake</button><details id="sd"><summary>Move ratings</summary><table id="sum"></table></details></div>
 <div class="row"><button id="ot">Other game</button><select id="ar" aria-label="Engine arrows"><option value="1">Top 3 arrows</option><option value="0">No arrows</option></select></div></div>
 </section></div></main>
-<footer class="dim">Engine: Stockfish 17.1, by the Stockfish developers, with the browser build by Nathan Rugg and Chess.com. Free software under <a href="engine-licence.txt">GPL v3</a>, <a href="https://github.com/nmrugg/stockfish.js">source code</a>. Move ratings are Rooklight's own and can differ from other sites.</footer>
-<script src="chess.js"></script><script src="app.js"></script></body></html>
+<footer class="dim">Engine: Stockfish 19 (lite), by the Stockfish developers, with the browser build by Nathan Rugg and Chess.com. Free software under <a href="engine-licence.txt">GPL v3</a>, <a href="https://github.com/nmrugg/stockfish.js">source code</a>. Openings from the <a href="https://github.com/lichess-org/chess-openings">Lichess list</a>. Move ratings are Rooklight's own and can differ from other sites.</footer>
+<script src="chess.js"></script><script src="explain.js"></script><script src="app.js"></script></body></html>
