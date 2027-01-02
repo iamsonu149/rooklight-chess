@@ -142,6 +142,22 @@ function loose(h){let x=0;for(const m of h.moves({verbose:true}))if(m.captured&&
 function gives(before,m,after){const h=new Chess(after),got=prize(m);if(h.game_over())return false;
 for(const z of h.moves({verbose:true}))if(z.captured&&z.to===m.to&&V[z.captured]>=3){h.move(z);const n=V[z.captured]-swap(h,z.to);h.undo();if(n-got>=1)return true}
 const now=loose(h);if(now-got<1)return false;if(new Chess(before).in_check())return true;const p=before.split(" ");p[1]=p[1]==="w"?"b":"w";p[3]="-";return loose(new Chess(p.join(" ")))<now}
+// The same question for strong players (STRONG and up), tuned on brilliant moves that Chess.com gave top players. It finds more
+// of theirs, but praises too much in beginner and club games, so everyone else, and anyone with no rating, keeps gives()
+const STRONG=2000;
+// Best material the side to move can win by captures anywhere, up to d half-moves; stops early once hi is reached
+function winnings(h,d,hi=99){let b=0;if(!d||hi<=0)return 0;for(const m of h.moves({verbose:true}).filter(m=>m.captured).sort((x,y)=>V[y.captured]-V[x.captured]||V[x.piece]-V[y.piece])){const g=V[m.captured];if(g<=b)break;h.move(m);const v=g-winnings(h,d-1,g-b);h.undo();if(v>b)b=v;if(b>=hi)break}return b}
+// Pieces the side to move can take for a profit of 2 or more on that square, and for more than got, what the move before won
+const offers=(h,got=0)=>h.moves({verbose:true}).filter(m=>m.captured&&V[m.captured]>=3).filter(m=>{h.move(m);const n=V[m.captured]-swap(h,m.to);h.undo();return n>=2&&n>got});
+// o: hit = the engine's first choice, loss and q = winning chances lost and left, n = legal moves, bm and am = moves to mate before and after (0 = none), won = checkmate
+function strongBrilliant(before,m,after,o){if(o.won||m.piece==="k"||o.n<2||o.q<45||!(o.hit||o.loss<8)||(o.bm>0&&!(o.am>0&&o.am<=o.bm)))return false;
+const h=new Chess(after);if(h.game_over())return false;const L=offers(h,prize(m));if(!L.length)return false;
+const keeps=(c,min)=>{h.move(c);const v=V[c.captured]-winnings(h,4,V[c.captured]-min+1);h.undo();return v>=min};
+// The piece that moved can be taken, and taking it doesn't simply lose material back
+if(L.some(c=>c.to===m.to&&keeps(c,0)))return true;
+// Or another piece is left to be taken at a real profit, by the best move, when some other move would have kept everything
+if(!o.hit||!L.some(c=>c.to!==m.to&&keeps(c,2)))return false;
+const b=new Chess(before);return b.moves({verbose:true}).some(z=>{b.move(z);const ok=b.in_checkmate()||!offers(b).length;b.undo();return ok})}
 // Move ratings, tuned to sit close to Chess.com's Game Review. They use both players' ratings where the game gives them (0 = unknown, treated as 1300)
 const RATE={"base":0.6,"per":1800,"cap":2000,"briLoss":1,"briAfter":50,"briOther":500,"briRecap":0,"greatNoCapture":1,"greatMaxTake":0,"greatGap":10,"greatOther":80,"greatAfter":40,"mateSlow":1,"mateMiss":3,"tie":0.4,"missSlip":10,"missLoss":10,"missBefore":0,"missAfter":20,"excellent":3,"good":5,"inaccuracy":10,"blunder":25,"blunderLow":20,"blunderMaterial":3};
 // Winning chance for a player of this rating: the same slip costs a stronger player more
@@ -153,7 +169,7 @@ const w=ratedChance(m.color==="w"?A.we:A.be),p=w(s*a.cp),q=w(s*b.cp),t=a.two===n
 const bm=a.mate==null?0:s*a.mate,am=b.mate==null?0:s*b.mate,won=b.end==="Checkmate",prev=A.M[i-1],recap=!!(prev&&prev.captured&&prev.to===m.to),took=m.captured?V[m.captured]:0;
 if(i<known(A)&&loss<12)return set("book");
 if(a.n===1)return set("forced");
-if(!won&&(RATE.briRecap||!recap)&&(hit||loss<RATE.briLoss)&&q>=RATE.briAfter&&(t===null||(hit?s*a.two:s*a.cp)<RATE.briOther)&&!(bm>0&&!(am>0&&am<=bm))&&m.piece!=="k"&&gives(A.F[i],m,A.F[i+1]))return set("brilliant");
+if((m.color==="w"?A.we:A.be)>=STRONG?strongBrilliant(A.F[i],m,A.F[i+1],{hit,loss,q,n:a.n,bm,am,won}):!won&&(RATE.briRecap||!recap)&&(hit||loss<RATE.briLoss)&&q>=RATE.briAfter&&(t===null||(hit?s*a.two:s*a.cp)<RATE.briOther)&&!(bm>0&&!(am>0&&am<=bm))&&m.piece!=="k"&&gives(A.F[i],m,A.F[i+1]))return set("brilliant");
 if(hit)return set(!won&&t!==null&&!recap&&(!RATE.greatNoCapture||took<=RATE.greatMaxTake)&&p-t>=RATE.greatGap&&t<RATE.greatOther&&q>=RATE.greatAfter?"great":"best");
 if(won)return set("best");
 if(bm>0){if(am>0){const slower=am-(bm-1);return set(slower<=0?"best":slower<=RATE.mateSlow?"excellent":"good")}if(bm<=RATE.mateMiss)return set("miss")}
