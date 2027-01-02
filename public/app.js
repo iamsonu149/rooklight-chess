@@ -159,7 +159,7 @@ if(L.some(c=>c.to===m.to&&keeps(c,0)))return true;
 if(!o.hit||!L.some(c=>c.to!==m.to&&keeps(c,2)))return false;
 const b=new Chess(before);return b.moves({verbose:true}).some(z=>{b.move(z);const ok=b.in_checkmate()||!offers(b).length;b.undo();return ok})}
 // Move ratings, tuned to sit close to Chess.com's Game Review. They use both players' ratings where the game gives them (0 = unknown, treated as 1300)
-const RATE={"base":0.6,"per":1800,"cap":2000,"briLoss":1,"briAfter":50,"briOther":500,"briRecap":0,"greatNoCapture":1,"greatMaxTake":0,"greatGap":10,"greatOther":80,"greatAfter":40,"mateSlow":1,"mateMiss":3,"tie":0.4,"missSlip":10,"missLoss":10,"missBefore":0,"missAfter":20,"excellent":3,"good":5,"inaccuracy":10,"blunder":25,"blunderLow":20,"blunderMaterial":3};
+const RATE={"base":0.6,"per":1800,"cap":2000,"briLoss":1,"briAfter":50,"briOther":500,"briRecap":0,"greatNoCapture":1,"greatMaxTake":0,"greatGap":10,"greatOther":80,"greatAfter":40,"mateSlow":1,"mateMiss":3,"tie":0.4,"missSlip":10,"missLoss":10,"missBefore":0,"missAfter":20,"excellent":3,"good":5,"inaccuracy":10,"blunder":25,"blunderLow":20,"blunderMaterial":3,"mateWithin":10,"mateFarBehind":20};
 // Winning chance for a player of this rating: the same slip costs a stronger player more
 const ratedChance=r=>{const k=.00368208*Math.max(.6,Math.min(2.4,RATE.base+(r||1300)/RATE.per));return c=>100/(1+Math.exp(-k*Math.max(-RATE.cap,Math.min(RATE.cap,c))))};
 const rateMaterial=(fen,c)=>{let s=0;for(const x of fen.split(" ")[0]){const p=x.toLowerCase();if(V[p])s+=(x===p?-1:1)*V[p]}return c==="w"?s:-s};
@@ -174,6 +174,8 @@ if(hit)return set(!won&&t!==null&&!recap&&(!RATE.greatNoCapture||took<=RATE.grea
 if(won)return set("best");
 if(bm>0){if(am>0){const slower=am-(bm-1);return set(slower<=0?"best":slower<=RATE.mateSlow?"excellent":"good")}if(bm<=RATE.mateMiss)return set("miss")}
 if(bm<0&&am<0)return set(am>bm?"excellent":"best");
+// Newly lets the other side force checkmate within mateWithin moves: a blunder, or a mistake when already mateFarBehind or more points behind
+if(am<0&&-am<=RATE.mateWithin)return set(-s*a.cp/100<RATE.mateFarBehind?"blunder":"mistake");
 if(loss<RATE.tie)return set("best");
 const slip=A.X[i-1]?A.X[i-1].loss:0;
 if(slip>=RATE.missSlip&&loss>=RATE.missLoss&&p>=RATE.missBefore&&q>=RATE.missAfter)return set("miss");
